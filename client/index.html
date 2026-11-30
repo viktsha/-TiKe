@@ -16,7 +16,6 @@
       <p>Selaa kansanedustajien tietoja ja avaa edustajan perustiedot.</p>
     </div>
   </header>
-
   <main class="sisalto">
     <section id="listanakyma" aria-labelledby="listaotsikko">
       <div class="osio-otsikko">
@@ -43,18 +42,32 @@
           </select>
         </div>
       </div>
+      <!-- T13 ja T14: järjestys ja ministerisuodatus -->
+      <div class="suodattimet">
+        <div>
+          <label for="jarjestys">Järjestä</label>
+          <select id="jarjestys">
+            <option value="nimi-az">Nimi A–Ö</option>
+            <option value="nimi-za">Nimi Ö–A</option>
+            <option value="nuorin">Ikä: nuorimmat ensin</option>
+            <option value="vanhin">Ikä: vanhimmat ensin</option>
+          </select>
+        </div>
+        <label class="ministerisuodatin" for="vainministerit">
+          <input id="vainministerit" type="checkbox">
+          Näytä vain ministerit
+        </label>
+      </div>
       <p id="virhe" class="virhe" role="alert" hidden></p>
       <ul id="edustajalista" class="edustajalista" aria-label="Kansanedustajat"></ul>
-      <p id="tyhja" class="tyhja" hidden>Haulla ei löytynyt edustajia.</p>
+      <p id="tyhja" class="tyhja" hidden>Haulla tai suodatuksella ei löytynyt edustajia.</p>
     </section>
-
     <section id="tietonakyma" aria-labelledby="tieto-otsikko" hidden>
       <a class="takaisin" href="index.html">← Takaisin edustajiin</a>
       <h2 id="tieto-otsikko" class="sr-only">Edustajan tiedot</h2>
       <div id="edustajatiedot" class="tietokortti" aria-live="polite">Ladataan tietoja...</div>
     </section>
   </main>
-
   <footer class="sisalto alatunniste">Lähde: kurssin JSON-aineisto · Tiedot eivät välttämättä vastaa nykyistä eduskuntaa.</footer>
 </body>
 </html>

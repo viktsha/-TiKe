@@ -1,6 +1,7 @@
 // Sprintti 1: T6 (listaus), T8 (tietosivu), T9 (haku).
-// Sprintti 2: T11 (puoluesuodatin), T12 (vaalipiirisuodatin).
-// Tämä toimii muuttamatta ryhmän valmista server/app.py-tiedostoa.
+// Sprintti 2: T11 (puoluesuodatin), T12 (vaalipiirisuodatin),
+// T13 (järjestäminen), T14 (ministerimerkintä ja suodatus).
+// Palvelimen app.py-tiedostoa ei tarvitse muuttaa.
 const API = 'http://127.0.0.1:5000';
 const listanakyma = document.querySelector('#listanakyma');
 const tietonakyma = document.querySelector('#tietonakyma');
@@ -10,6 +11,8 @@ const haku = document.querySelector('#haku');
 const virhe = document.querySelector('#virhe');
 const tyhja = document.querySelector('#tyhja');
 const tiedot = document.querySelector('#edustajatiedot');
+const jarjestys = document.querySelector('#jarjestys');
+const vainMinisterit = document.querySelector('#vainministerit');
 const puolueValinta = document.querySelector('#puolue');
 const vaalipiiriValinta = document.querySelector('#vaalipiiri');
 let kaikkiEdustajat = [];
@@ -18,27 +21,42 @@ function kokoNimi(edustaja) {
   return `${edustaja.first || ''} ${edustaja.last || ''}`.trim();
 }
 
+function onMinisteri(edustaja) {
+  return edustaja.minister === true || edustaja.minister === 1 ||
+    ['true', '1'].includes(String(edustaja.minister).toLowerCase().trim());
+}
+
+function syntymavuosi(edustaja) {
+  const vuosi = Number(edustaja.bornYear);
+  return Number.isInteger(vuosi) && vuosi > 0 && vuosi <= new Date().getFullYear() ? vuosi : null;
+}
+
 async function haeJSON(polku) {
   const vastaus = await fetch(`${API}${polku}`);
   if (!vastaus.ok) throw new Error(`HTTP ${vastaus.status}`);
   return await vastaus.json();
 }
 
-// T6: hae edustajat palvelimelta ja muodosta HTML-lista.
-// T11 ja T12: valittu puolue ja vaalipiiri lähetetään palvelimelle osoitteessa,
-// esim. /edustajat?puolue=kok&vaalipiiri=Helsinki
-async function lataaLista() {
-  const parametrit = new URLSearchParams();
-  if (puolueValinta.value) parametrit.set('puolue', puolueValinta.value);
-  if (vaalipiiriValinta.value) parametrit.set('vaalipiiri', vaalipiiriValinta.value);
-  const polku = parametrit.toString() ? `/edustajat?${parametrit}` : '/edustajat';
+// T11 ja T12: täytetään puolue- ja vaalipiirivalikot aineiston perusteella.
+function taytaValikko(valikko, arvot, nayttoteksti) {
+  const uniikit = [...new Set(arvot.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fi'));
+  for (const arvo of uniikit) {
+    const option = document.createElement('option');
+    option.value = arvo;
+    option.textContent = nayttoteksti(arvo);
+    valikko.append(option);
+  }
+}
 
+// T6: hae kaikki edustajat palvelimelta.
+async function lataaLista() {
   try {
-    const data = await haeJSON(polku);
+    const data = await haeJSON('/edustajat');
     if (!Array.isArray(data)) throw new Error('Rajapinta ei palauttanut listaa');
-    kaikkiEdustajat = data.sort((a, b) => kokoNimi(a).localeCompare(kokoNimi(b), 'fi'));
-    virhe.hidden = true;
-    naytaHaunTulos();
+    kaikkiEdustajat = data;
+    taytaValikko(puolueValinta, data.map(e => e.party), arvo => arvo.toUpperCase());
+    taytaValikko(vaalipiiriValinta, data.map(e => e.constituency), arvo => arvo);
+    paivitaLista();
   } catch (error) {
     maara.textContent = 'Lataus epäonnistui';
     virhe.textContent = 'Edustajatietojen lataus epäonnistui. Käynnistä Flask-palvelin komennolla python server/app.py ja päivitä sivu.';
@@ -47,26 +65,33 @@ async function lataaLista() {
   }
 }
 
-// T11 ja T12: täytetään valikot aineiston puolueilla ja vaalipiireillä.
-// Tämä tehdään kerran, kun koko lista on ladattu ensimmäisen kerran.
-function taytaValikko(valikko, arvot) {
-  for (const arvo of arvot) {
-    const vaihtoehto = document.createElement('option');
-    vaihtoehto.value = arvo;
-    vaihtoehto.textContent = valikko === puolueValinta ? arvo.toUpperCase() : arvo;
-    valikko.append(vaihtoehto);
-  }
-}
+// T9, T11, T12, T13 ja T14: haku, suodatus ja järjestys toimivat yhdessä.
+function paivitaLista() {
+  const sana = haku.value.trim().toLocaleLowerCase('fi');
+  const edustajat = kaikkiEdustajat.filter(edustaja =>
+    kokoNimi(edustaja).toLocaleLowerCase('fi').includes(sana) &&
+    (!puolueValinta.value || edustaja.party === puolueValinta.value) &&
+    (!vaalipiiriValinta.value || edustaja.constituency === vaalipiiriValinta.value) &&
+    (!vainMinisterit.checked || onMinisteri(edustaja))
+  );
 
-function taytaSuodattimet() {
-  const puolueet = [...new Set(kaikkiEdustajat.map(e => e.party))].sort((a, b) => a.localeCompare(b, 'fi'));
-  const vaalipiirit = [...new Set(kaikkiEdustajat.map(e => e.constituency))].sort((a, b) => a.localeCompare(b, 'fi'));
-  taytaValikko(puolueValinta, puolueet);
-  taytaValikko(vaalipiiriValinta, vaalipiirit);
+  edustajat.sort((a, b) => {
+    const nimivertailu = kokoNimi(a).localeCompare(kokoNimi(b), 'fi');
+    if (jarjestys.value === 'nimi-za') return -nimivertailu;
+    if (jarjestys.value === 'nuorin' || jarjestys.value === 'vanhin') {
+      const vuosiA = syntymavuosi(a);
+      const vuosiB = syntymavuosi(b);
+      // Puuttuvat syntymävuodet viimeiseksi kummassakin ikäjärjestyksessä.
+      if (vuosiA === null && vuosiB === null) return nimivertailu;
+      if (vuosiA === null) return 1;
+      if (vuosiB === null) return -1;
+      const ero = jarjestys.value === 'nuorin' ? vuosiB - vuosiA : vuosiA - vuosiB;
+      return ero || nimivertailu;
+    }
+    return nimivertailu;
+  });
+  naytaLista(edustajat);
 }
-
-puolueValinta.addEventListener('change', lataaLista);
-vaalipiiriValinta.addEventListener('change', lataaLista);
 
 function naytaLista(edustajat) {
   lista.replaceChildren();
@@ -83,9 +108,21 @@ function naytaLista(edustajat) {
     const nimi = document.createElement('span');
     nimi.className = 'edustaja-nimi';
     nimi.textContent = kokoNimi(edustaja);
+
+    // T14: ministerit merkitään listassa nimen viereen.
+    if (onMinisteri(edustaja)) {
+      const merkinta = document.createElement('span');
+      merkinta.className = 'ministerimerkinta';
+      merkinta.textContent = 'Ministeri';
+      nimi.append(' ', merkinta);
+    }
+
     const lisatiedot = document.createElement('span');
     lisatiedot.className = 'edustaja-lisatiedot';
-    lisatiedot.textContent = [edustaja.party?.toUpperCase(), edustaja.constituency].filter(Boolean).join(' · ');
+    const vuosi = syntymavuosi(edustaja);
+    // Tarkkaa syntymäpäivää ei ole aineistossa, joten näytetään syntymävuosi.
+    lisatiedot.textContent = [edustaja.party?.toUpperCase(), edustaja.constituency,
+      vuosi !== null ? `s. ${vuosi}` : null].filter(Boolean).join(' · ');
     tekstit.append(nimi, lisatiedot);
 
     const nuoli = document.createElement('span');
@@ -101,15 +138,11 @@ function naytaLista(edustajat) {
   }
 }
 
-// T9: nimihaku. Haku rajaa sitä listaa, joka on jo haettu palvelimelta.
-function naytaHaunTulos() {
-  const sana = haku.value.trim().toLocaleLowerCase('fi');
-  naytaLista(kaikkiEdustajat.filter(edustaja =>
-    kokoNimi(edustaja).toLocaleLowerCase('fi').includes(sana)
-  ));
-}
-
-haku.addEventListener('input', naytaHaunTulos);
+haku.addEventListener('input', paivitaLista);
+jarjestys.addEventListener('change', paivitaLista);
+vainMinisterit.addEventListener('change', paivitaLista);
+puolueValinta.addEventListener('change', paivitaLista);
+vaalipiiriValinta.addEventListener('change', paivitaLista);
 
 // T8: hae yksittäisen edustajan tiedot personNumber-tunnisteella.
 async function lataaTiedot(id) {
@@ -135,18 +168,12 @@ function kuvapaikka(edustaja) {
   return paikka;
 }
 
-// T8: hakee kuvapienoiskuvan Wikipediasta automaattisesti nimen perusteella.
-// Käytetään vain täsmälleen samalla nimellä löytyvää artikkelia.
+// T8: hae kuvapienoiskuva Wikipediasta nimen perusteella.
 async function haeWikipedianKuva(edustaja, kuvaAlue) {
   try {
     const params = new URLSearchParams({
-      action: 'query',
-      prop: 'pageimages',
-      titles: kokoNimi(edustaja),
-      pithumbsize: '480',
-      redirects: '1',
-      format: 'json',
-      origin: '*'
+      action: 'query', prop: 'pageimages', titles: kokoNimi(edustaja),
+      pithumbsize: '480', redirects: '1', format: 'json', origin: '*'
     });
     const vastaus = await fetch(`https://fi.wikipedia.org/w/api.php?${params}`);
     if (!vastaus.ok) return;
@@ -172,7 +199,6 @@ async function haeWikipedianKuva(edustaja, kuvaAlue) {
     };
     kuva.src = sivu.thumbnail.source;
   } catch (virhe) {
-    // Ulkoisen kuvapalvelun virhe ei estä muun tietosivun näyttämistä.
     console.info('Kuvaa ei saatu Wikipediasta:', virhe);
   }
 }
@@ -183,10 +209,6 @@ function naytaTiedot(edustaja) {
   const kuvaAlue = document.createElement('div');
   const varakuva = kuvapaikka(edustaja);
   kuvaAlue.append(varakuva);
-
-  // JSON:in picture-kentässä oleva polku ei sisällä itse kuvaa.
-  // Kokeile siksi hakea julkinen valokuva suomenkielisestä Wikipediasta.
-  // Jos kuvaa ei löydy tai verkkoyhteys ei toimi, nimikirjaimet jäävät näkyviin.
   haeWikipedianKuva(edustaja, kuvaAlue);
 
   const oikea = document.createElement('div');
@@ -201,7 +223,7 @@ function naytaTiedot(edustaja) {
     ['Vaalipiiri', edustaja.constituency],
     ['Syntymävuosi', edustaja.bornYear],
     ['Paikkanumero', edustaja.seatNumber],
-    ['Ministeri', edustaja.minister ? 'Kyllä' : 'Ei']
+    ['Ministeri', onMinisteri(edustaja) ? 'Kyllä' : 'Ei']
   ];
   for (const [nimi, arvo] of kentat) {
     const dt = document.createElement('dt');
@@ -216,7 +238,7 @@ function naytaTiedot(edustaja) {
 }
 
 const tunniste = new URLSearchParams(window.location.search).get('id');
-if (tunniste === null) lataaLista().then(taytaSuodattimet);
+if (tunniste === null) lataaLista();
 else if (/^\d+$/.test(tunniste)) lataaTiedot(tunniste);
 else {
   listanakyma.hidden = true;
