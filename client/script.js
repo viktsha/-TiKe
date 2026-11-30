@@ -1,5 +1,6 @@
 // Sprintti 1: T6 (listaus), T8 (tietosivu), T9 (haku).
-// Sprintti 2: T13 (järjestäminen), T14 (ministerimerkintä ja suodatus).
+// Sprintti 2: T11 (puoluesuodatin), T12 (vaalipiirisuodatin),
+// T13 (järjestäminen), T14 (ministerimerkintä ja suodatus).
 // Palvelimen app.py-tiedostoa ei tarvitse muuttaa.
 const API = 'http://127.0.0.1:5000';
 const listanakyma = document.querySelector('#listanakyma');
@@ -12,6 +13,8 @@ const tyhja = document.querySelector('#tyhja');
 const tiedot = document.querySelector('#edustajatiedot');
 const jarjestys = document.querySelector('#jarjestys');
 const vainMinisterit = document.querySelector('#vainministerit');
+const puolueValinta = document.querySelector('#puolue');
+const vaalipiiriValinta = document.querySelector('#vaalipiiri');
 let kaikkiEdustajat = [];
 
 function kokoNimi(edustaja) {
@@ -34,12 +37,25 @@ async function haeJSON(polku) {
   return await vastaus.json();
 }
 
+// T11 ja T12: täytetään puolue- ja vaalipiirivalikot aineiston perusteella.
+function taytaValikko(valikko, arvot, nayttoteksti) {
+  const uniikit = [...new Set(arvot.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fi'));
+  for (const arvo of uniikit) {
+    const option = document.createElement('option');
+    option.value = arvo;
+    option.textContent = nayttoteksti(arvo);
+    valikko.append(option);
+  }
+}
+
 // T6: hae kaikki edustajat palvelimelta.
 async function lataaLista() {
   try {
     const data = await haeJSON('/edustajat');
     if (!Array.isArray(data)) throw new Error('Rajapinta ei palauttanut listaa');
     kaikkiEdustajat = data;
+    taytaValikko(puolueValinta, data.map(e => e.party), arvo => arvo.toUpperCase());
+    taytaValikko(vaalipiiriValinta, data.map(e => e.constituency), arvo => arvo);
     paivitaLista();
   } catch (error) {
     maara.textContent = 'Lataus epäonnistui';
@@ -49,11 +65,13 @@ async function lataaLista() {
   }
 }
 
-// T9, T13 ja T14: haku, suodatus ja järjestys toimivat yhdessä.
+// T9, T11, T12, T13 ja T14: haku, suodatus ja järjestys toimivat yhdessä.
 function paivitaLista() {
   const sana = haku.value.trim().toLocaleLowerCase('fi');
   const edustajat = kaikkiEdustajat.filter(edustaja =>
     kokoNimi(edustaja).toLocaleLowerCase('fi').includes(sana) &&
+    (!puolueValinta.value || edustaja.party === puolueValinta.value) &&
+    (!vaalipiiriValinta.value || edustaja.constituency === vaalipiiriValinta.value) &&
     (!vainMinisterit.checked || onMinisteri(edustaja))
   );
 
@@ -123,6 +141,8 @@ function naytaLista(edustajat) {
 haku.addEventListener('input', paivitaLista);
 jarjestys.addEventListener('change', paivitaLista);
 vainMinisterit.addEventListener('change', paivitaLista);
+puolueValinta.addEventListener('change', paivitaLista);
+vaalipiiriValinta.addEventListener('change', paivitaLista);
 
 // T8: hae yksittäisen edustajan tiedot personNumber-tunnisteella.
 async function lataaTiedot(id) {
