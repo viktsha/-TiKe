@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 
 from flask import Flask, jsonify, request
@@ -53,6 +54,31 @@ def yksi_edustaja(numero):
         if edustaja["personNumber"] == numero:
             return jsonify(edustaja)
     return jsonify({"virhe": f"Edustajaa {numero} ei löytynyt"}), 404
+
+
+@app.route("/puolueet/<puolue>/tilastot")
+def puolueen_tilastot(puolue):
+    """T15 ja T16. Palauttaa puolueen vertailuluvut.
+
+    edustajia = kuinka monta edustajaa puolueella on
+    ministereita = kuinka moni heistä on ministeri
+    keski_ika = edustajien keski-ikä tänä vuonna, yhden desimaalin tarkkuudella
+    """
+    edustajat = [e for e in EDUSTAJAT if e["party"].lower() == puolue.lower()]
+    if not edustajat:
+        return jsonify({"virhe": f"Puoluetta {puolue} ei löytynyt"}), 404
+
+    ministereita = len([e for e in edustajat if e["minister"]])
+    vuosi = date.today().year
+    iat = [vuosi - e["bornYear"] for e in edustajat]
+    keski_ika = round(sum(iat) / len(iat), 1)
+
+    return jsonify({
+        "puolue": edustajat[0]["party"],
+        "edustajia": len(edustajat),
+        "ministereita": ministereita,
+        "keski_ika": keski_ika,
+    })
 
 
 if __name__ == "__main__":

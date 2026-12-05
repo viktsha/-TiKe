@@ -1,7 +1,7 @@
 // Sprintti 1: T6 (listaus), T8 (tietosivu), T9 (haku).
 // Sprintti 2: T11 (puoluesuodatin), T12 (vaalipiirisuodatin),
 // T13 (järjestäminen), T14 (ministerimerkintä ja suodatus).
-// Palvelimen app.py-tiedostoa ei tarvitse muuttaa.
+// Sprintti 3: T15 (puolueiden vertailunäkymä), T16 (vertailun luvut), T20 (puolueiden logot).
 const API = 'http://127.0.0.1:5000';
 const listanakyma = document.querySelector('#listanakyma');
 const tietonakyma = document.querySelector('#tietonakyma');
@@ -16,6 +16,18 @@ const vainMinisterit = document.querySelector('#vainministerit');
 const puolueValinta = document.querySelector('#puolue');
 const vaalipiiriValinta = document.querySelector('#vaalipiiri');
 let kaikkiEdustajat = [];
+
+// T20: puolueen logo. Kuvat ovat kansiossa client/puoluesymbolit,
+// ja tiedoston nimi on sama kuin puolueen lyhenne, esim. kok.jpg.
+function puolueenLogo(puolue) {
+  const logo = document.createElement('img');
+  logo.className = 'puoluelogo';
+  logo.src = `puoluesymbolit/${puolue}.jpg`;
+  logo.alt = `${puolue.toUpperCase()} logo`;
+  // Jos logoa ei löydy, kuva piilotetaan, eikä sivulle jää rikkinäistä kuvaa.
+  logo.onerror = () => { logo.hidden = true; };
+  return logo;
+}
 
 function kokoNimi(edustaja) {
   return `${edustaja.first || ''} ${edustaja.last || ''}`.trim();
@@ -56,6 +68,8 @@ async function lataaLista() {
     kaikkiEdustajat = data;
     taytaValikko(puolueValinta, data.map(e => e.party), arvo => arvo.toUpperCase());
     taytaValikko(vaalipiiriValinta, data.map(e => e.constituency), arvo => arvo);
+    taytaValikko(vertailu1, data.map(e => e.party), arvo => arvo.toUpperCase());
+    taytaValikko(vertailu2, data.map(e => e.party), arvo => arvo.toUpperCase());
     paivitaLista();
   } catch (error) {
     maara.textContent = 'Lataus epäonnistui';
@@ -129,7 +143,12 @@ function naytaLista(edustajat) {
     nuoli.className = 'nuoli';
     nuoli.textContent = '›';
     nuoli.setAttribute('aria-hidden', 'true');
-    painike.append(tekstit, nuoli);
+    // T20: puolueen logo listan rivin alkuun.
+    const vasen = document.createElement('span');
+    vasen.className = 'edustaja-vasen';
+    if (edustaja.party) vasen.append(puolueenLogo(edustaja.party));
+    vasen.append(tekstit);
+    painike.append(vasen, nuoli);
     painike.addEventListener('click', () => {
       window.location.href = `index.html?id=${encodeURIComponent(edustaja.personNumber)}`;
     });
@@ -144,9 +163,59 @@ vainMinisterit.addEventListener('change', paivitaLista);
 puolueValinta.addEventListener('change', paivitaLista);
 vaalipiiriValinta.addEventListener('change', paivitaLista);
 
+// T15 ja T16: kahden puolueen vertailu.
+// Luvut lasketaan palvelimella, osoite on /puolueet/<puolue>/tilastot.
+const vertailunakyma = document.querySelector('#vertailunakyma');
+const vertailu1 = document.querySelector('#vertailu1');
+const vertailu2 = document.querySelector('#vertailu2');
+const vertailutaulukko = document.querySelector('#vertailutaulukko');
+const vertailuvirhe = document.querySelector('#vertailuvirhe');
+
+function naytaSarake(numero, tilastot) {
+  // T20: logo puolueen nimen yläpuolelle.
+  const otsikko = document.querySelector(`#vertailu${numero}nimi`);
+  otsikko.replaceChildren();
+  if (tilastot) {
+    const nimi = document.createElement('span');
+    nimi.textContent = tilastot.puolue.toUpperCase();
+    otsikko.append(puolueenLogo(tilastot.puolue), nimi);
+  } else {
+    otsikko.textContent = '–';
+  }
+  document.querySelector(`#vertailu${numero}edustajia`).textContent = tilastot ? tilastot.edustajia : '–';
+  document.querySelector(`#vertailu${numero}ministereita`).textContent = tilastot ? tilastot.ministereita : '–';
+  document.querySelector(`#vertailu${numero}ika`).textContent =
+    tilastot ? `${tilastot.keski_ika.toLocaleString('fi')} v` : '–';
+}
+
+async function paivitaVertailu() {
+  // Taulukko näytetään, kun vähintään yksi puolue on valittu.
+  if (!vertailu1.value && !vertailu2.value) {
+    vertailutaulukko.hidden = true;
+    return;
+  }
+  try {
+    const tilastot1 = vertailu1.value ? await haeJSON(`/puolueet/${encodeURIComponent(vertailu1.value)}/tilastot`) : null;
+    const tilastot2 = vertailu2.value ? await haeJSON(`/puolueet/${encodeURIComponent(vertailu2.value)}/tilastot`) : null;
+    naytaSarake(1, tilastot1);
+    naytaSarake(2, tilastot2);
+    vertailuvirhe.hidden = true;
+    vertailutaulukko.hidden = false;
+  } catch (error) {
+    vertailuvirhe.textContent = 'Puolueiden tietoja ei saatu ladattua. Tarkista, että palvelin on käynnissä.';
+    vertailuvirhe.hidden = false;
+    vertailutaulukko.hidden = true;
+    console.error(error);
+  }
+}
+
+vertailu1.addEventListener('change', paivitaVertailu);
+vertailu2.addEventListener('change', paivitaVertailu);
+
 // T8: hae yksittäisen edustajan tiedot personNumber-tunnisteella.
 async function lataaTiedot(id) {
   listanakyma.hidden = true;
+  vertailunakyma.hidden = true;
   tietonakyma.hidden = false;
   try {
     const edustaja = await haeJSON(`/edustajat/${encodeURIComponent(id)}`);
@@ -242,6 +311,7 @@ if (tunniste === null) lataaLista();
 else if (/^\d+$/.test(tunniste)) lataaTiedot(tunniste);
 else {
   listanakyma.hidden = true;
+  vertailunakyma.hidden = true;
   tietonakyma.hidden = false;
   tiedot.textContent = 'Virheellinen edustajatunniste.';
 }
