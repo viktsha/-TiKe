@@ -11,7 +11,6 @@
 <body>
   <header class="ylapalkki">
     <div class="sisalto">
-      <p class="ylatunniste">Tietojärjestelmien kehittäminen · Sprintti 2</p>
       <h1>Kansanedustajat</h1>
       <p>Selaa kansanedustajien tietoja ja avaa edustajan perustiedot.</p>
     </div>
@@ -61,6 +60,36 @@
       <p id="virhe" class="virhe" role="alert" hidden></p>
       <ul id="edustajalista" class="edustajalista" aria-label="Kansanedustajat"></ul>
       <p id="tyhja" class="tyhja" hidden>Haulla tai suodatuksella ei löytynyt edustajia.</p>
+    </section>
+    <!-- T15 ja T16: puolueiden vertailu (tarina 12) -->
+    <section id="vertailunakyma" class="vertailu" aria-labelledby="vertailuotsikko">
+      <h2 id="vertailuotsikko">Vertaa puolueita</h2>
+      <p class="ohjeteksti">Valitse kaksi puoluetta, niin näet niiden luvut rinnakkain.</p>
+      <div class="suodattimet">
+        <div>
+          <label for="vertailu1">Puolue 1</label>
+          <select id="vertailu1">
+            <option value="">Valitse puolue</option>
+          </select>
+        </div>
+        <div>
+          <label for="vertailu2">Puolue 2</label>
+          <select id="vertailu2">
+            <option value="">Valitse puolue</option>
+          </select>
+        </div>
+      </div>
+      <p id="vertailuvirhe" class="virhe" role="alert" hidden></p>
+      <table id="vertailutaulukko" class="vertailutaulukko" hidden>
+        <thead>
+          <tr><th scope="col"></th><th scope="col" id="vertailu1nimi"></th><th scope="col" id="vertailu2nimi"></th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Edustajia</th><td id="vertailu1edustajia"></td><td id="vertailu2edustajia"></td></tr>
+          <tr><th scope="row">Ministereitä</th><td id="vertailu1ministereita"></td><td id="vertailu2ministereita"></td></tr>
+          <tr><th scope="row">Keski-ikä</th><td id="vertailu1ika"></td><td id="vertailu2ika"></td></tr>
+        </tbody>
+      </table>
     </section>
     <section id="tietonakyma" aria-labelledby="tieto-otsikko" hidden>
       <a class="takaisin" href="index.html">← Takaisin edustajiin</a>

@@ -1,6 +1,7 @@
 import json
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -109,6 +110,43 @@ class TestEdustajat(unittest.TestCase):
         edustajat = self.client.get("/edustajat?puolue=kok&vaalipiiri=Uusimaa").get_json()
         odotettu = [e for e in self.aineisto if e["party"] == "kok" and e["constituency"] == "Uusimaa"]
         self.assertEqual(len(edustajat), len(odotettu))
+
+    # T15 ja T16, puolueiden vertailu (tarina 12)
+
+    def test_tilastot_vastaa_200(self):
+        vastaus = self.client.get("/puolueet/kok/tilastot")
+        self.assertEqual(vastaus.status_code, 200)
+
+    def test_tilastoissa_kaikki_kentat(self):
+        tilastot = self.client.get("/puolueet/kok/tilastot").get_json()
+        for kentta in ["puolue", "edustajia", "ministereita", "keski_ika"]:
+            self.assertIn(kentta, tilastot)
+
+    def test_edustajien_maara_oikein(self):
+        odotettu = len([e for e in self.aineisto if e["party"] == "sd"])
+        tilastot = self.client.get("/puolueet/sd/tilastot").get_json()
+        self.assertEqual(tilastot["edustajia"], odotettu)
+
+    def test_ministerien_maara_oikein(self):
+        odotettu = len([e for e in self.aineisto if e["party"] == "kesk" and e["minister"]])
+        tilastot = self.client.get("/puolueet/kesk/tilastot").get_json()
+        self.assertEqual(tilastot["ministereita"], odotettu)
+
+    def test_keski_ika_oikein(self):
+        vuosi = date.today().year
+        iat = [vuosi - e["bornYear"] for e in self.aineisto if e["party"] == "ps"]
+        tilastot = self.client.get("/puolueet/ps/tilastot").get_json()
+        self.assertEqual(tilastot["keski_ika"], round(sum(iat) / len(iat), 1))
+
+    def test_tilastot_isoilla_kirjaimilla(self):
+        pienet = self.client.get("/puolueet/vihr/tilastot").get_json()
+        isot = self.client.get("/puolueet/VIHR/tilastot").get_json()
+        self.assertEqual(pienet, isot)
+
+    def test_tuntematon_puolue_antaa_404(self):
+        vastaus = self.client.get("/puolueet/xyz/tilastot")
+        self.assertEqual(vastaus.status_code, 404)
+        self.assertIn("virhe", vastaus.get_json())
 
     # Selain saa hakea tietoa toisesta osoitteesta
 

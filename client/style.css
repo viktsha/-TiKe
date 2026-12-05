@@ -52,6 +52,20 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .ministerisuodatin input { width: 18px; height: 18px; margin: 0; accent-color: #264d86; cursor: pointer; }
 .ministerimerkinta { display: inline-block; font-size: .73rem; font-weight: 700; color: #264d86; background: #e6eaf4; border-radius: 5px; padding: 3px 7px; margin-left: 5px; vertical-align: middle; }
 
+/* T15 ja T16: puolueiden vertailu */
+.vertailu { margin-top: 40px; padding-top: 28px; border-top: 1px solid #e1e6ef; }
+.vertailutaulukko { width: 100%; margin-top: 20px; border-collapse: collapse; background: white; border: 1px solid #e1e6ef; border-radius: 10px; overflow: hidden; }
+.vertailutaulukko th, .vertailutaulukko td { padding: 13px 16px; text-align: left; border-bottom: 1px solid #e9eef6; }
+.vertailutaulukko thead th { background: #e6eaf4; color: #1f3558; font-size: 1.05rem; }
+.vertailutaulukko tbody th { color: #49586c; width: 40%; }
+.vertailutaulukko td { font-size: 1.15rem; font-weight: 700; }
+.vertailutaulukko tr:last-child th, .vertailutaulukko tr:last-child td { border-bottom: 0; }
+
+/* T20: puolueiden logot listassa ja vertailussa */
+.edustaja-vasen { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.puoluelogo { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; border-radius: 6px; background: white; }
+.vertailutaulukko thead th .puoluelogo { display: block; width: 48px; height: 48px; margin-bottom: 6px; }
+
 @media (max-width: 620px) {
   .suodattimet { grid-template-columns: 1fr; }
   .ylapalkki { padding: 23px 0; }
