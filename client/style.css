@@ -79,3 +79,41 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
   .suodattimet { gap: 8px; }
   .suodattimet > div { flex-basis: 100%; }
 }
+/* Sprintti 3: T17, T18 ja T19 – suosikit */
+
+.suosikkiosio {
+  background: #fffaf0;
+  border: 1px solid #e8d8ae;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 28px;
+}
+
+.suosikkiosio h2 {
+  color: #806017;
+}
+
+#suosikkityhja {
+  color: #687588;
+  font-size: .9rem;
+}
+
+.suosikkipainike {
+  margin-top: 20px;
+  padding: 12px 18px;
+  border: 1px solid #d5b55c;
+  border-radius: 9px;
+  background: white;
+  color: #806017;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.suosikkipainike:hover {
+  background: #fff5d6;
+}
+
+.suosikkipainike.valittu {
+  background: #ffedb3;
+}

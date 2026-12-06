@@ -17,6 +17,54 @@ const puolueValinta = document.querySelector('#puolue');
 const vaalipiiriValinta = document.querySelector('#vaalipiiri');
 let kaikkiEdustajat = [];
 
+// T18: Suosikkien tallennus selaimeen
+let suosikit = JSON.parse(localStorage.getItem('suosikit') || '[]');
+
+function onSuosikki(id) {
+  return suosikit.includes(String(id));
+}
+
+function vaihdaSuosikki(id) {
+  id = String(id);
+
+  if (onSuosikki(id)) {
+    suosikit = suosikit.filter(s => s !== id);
+  } else {
+    suosikit.push(id);
+  }
+
+  localStorage.setItem('suosikit', JSON.stringify(suosikit));
+}
+// T19: Suosikkien näyttäminen etusivulla
+function naytaSuosikit() {
+  const suosikkilista = document.querySelector('#suosikkilista');
+  const suosikkityhja = document.querySelector('#suosikkityhja');
+
+  suosikkilista.replaceChildren();
+
+  const edustajat = kaikkiEdustajat.filter(e =>
+    onSuosikki(e.personNumber)
+  );
+
+  suosikkityhja.hidden = edustajat.length > 0;
+
+  for (const edustaja of edustajat) {
+    const li = document.createElement('li');
+    const painike = document.createElement('button');
+
+    painike.type = 'button';
+    painike.className = 'edustaja';
+    painike.textContent = kokoNimi(edustaja);
+
+    painike.addEventListener('click', () => {
+      window.location.href =
+        `index.html?id=${encodeURIComponent(edustaja.personNumber)}`;
+    });
+
+    li.append(painike);
+    suosikkilista.append(li);
+  }
+}
 // T20: puolueen logo. Kuvat ovat kansiossa client/puoluesymbolit,
 // ja tiedoston nimi on sama kuin puolueen lyhenne, esim. kok.jpg.
 function puolueenLogo(puolue) {
@@ -71,6 +119,7 @@ async function lataaLista() {
     taytaValikko(vertailu1, data.map(e => e.party), arvo => arvo.toUpperCase());
     taytaValikko(vertailu2, data.map(e => e.party), arvo => arvo.toUpperCase());
     paivitaLista();
+    naytaSuosikit();
   } catch (error) {
     maara.textContent = 'Lataus epäonnistui';
     virhe.textContent = 'Edustajatietojen lataus epäonnistui. Käynnistä Flask-palvelin komennolla python server/app.py ja päivitä sivu.';
@@ -302,6 +351,28 @@ function naytaTiedot(edustaja) {
     dl.append(dt, dd);
   }
   oikea.append(dl);
+  // T17: Suosikkipainike edustajan sivulle
+const suosikkipainike = document.createElement('button');
+suosikkipainike.type = 'button';
+suosikkipainike.className = 'suosikkipainike';
+
+function paivitaSuosikkipainike() {
+  const valittu = onSuosikki(edustaja.personNumber);
+
+  suosikkipainike.textContent = valittu
+    ? '★ Poista suosikeista'
+    : '☆ Lisää suosikkeihin';
+
+  suosikkipainike.classList.toggle('valittu', valittu);
+}
+
+suosikkipainike.addEventListener('click', () => {
+  vaihdaSuosikki(edustaja.personNumber);
+  paivitaSuosikkipainike();
+});
+
+paivitaSuosikkipainike();
+oikea.append(suosikkipainike);
   kortti.append(kuvaAlue, oikea);
   tiedot.replaceChildren(kortti);
 }
